@@ -3,11 +3,16 @@ name: Build IPA
 on:
   push:
     branches: [main, master]
+    paths-ignore:
+      - 'dist/**'
   workflow_dispatch:
 
 concurrency:
   group: ipa-${{ github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -48,6 +53,12 @@ jobs:
             CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
             build
 
+      - name: Ad-hoc sign
+        run: |
+          APP=ios/build/Build/Products/Release-iphoneos/InferServer.app
+          ls -la "$APP" | head -20
+          codesign --force --timestamp=none --sign - "$APP" || true
+
       - name: Package IPA
         run: |
           mkdir -p out/Payload
@@ -58,3 +69,13 @@ jobs:
         with:
           name: InferServer-ipa
           path: out/InferServer.ipa
+
+      - name: Publish IPA into repo dist
+        run: |
+          mkdir -p dist
+          cp out/InferServer.ipa dist/InferServer.ipa
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          git add dist/InferServer.ipa
+          git commit -m "ci: publish InferServer.ipa [skip ci]" || { echo "nothing to commit"; exit 0; }
+          git push origin HEAD:main || echo "push failed"
