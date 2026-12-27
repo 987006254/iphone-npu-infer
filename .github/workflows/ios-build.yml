@@ -1,0 +1,44 @@
+name: Build IPA
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack project
+        run: |
+          unzip -o project.zip -d .
+          find ios -type f | head -50
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build unsigned app
+        working-directory: ios
+        run: |
+          xcodebuild -project InferServer.xcodeproj -scheme InferServer \
+            -configuration Release -sdk iphoneos -arch arm64 \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package IPA
+        run: |
+          mkdir -p out/Payload
+          cp -R ios/build/Build/Products/Release-iphoneos/InferServer.app out/Payload/
+          cd out && zip -qr InferServer.ipa Payload && ls -lh InferServer.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: InferServer-ipa
+          path: out/InferServer.ipa
