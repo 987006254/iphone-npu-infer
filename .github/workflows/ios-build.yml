@@ -5,16 +5,25 @@ on:
     branches: [main, master]
   workflow_dispatch:
 
+concurrency:
+  group: ipa-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    runs-on: macos-13
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
 
       - name: Unpack project
         run: |
           unzip -o project.zip -d .
-          find ios -type f | head -50
+          ls -la ios/InferServer/Models || true
+
+      - name: Unpack model
+        run: |
+          if [ -f model.zip ]; then unzip -o model.zip -d ios/InferServer/Models/; fi
+          ls -la ios/InferServer/Models || true
 
       - name: Install xcodegen
         run: brew install xcodegen
