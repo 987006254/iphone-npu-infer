@@ -57,7 +57,13 @@ jobs:
         run: |
           APP=ios/build/Build/Products/Release-iphoneos/InferServer.app
           ls -la "$APP" | head -20
-          codesign --force --timestamp=none --sign - "$APP" || true
+          echo "appex list:"; ls -la "$APP/PlugIns" || true
+          for E in "$APP"/PlugIns/*.appex; do
+            [ -e "$E" ] || continue
+            codesign --force --timestamp=none --sign - --entitlements ios/InferShare/InferShare.entitlements "$E" || true
+          done
+          codesign --force --timestamp=none --sign - --entitlements ios/InferServer/InferServer.entitlements "$APP" || true
+          codesign -d --entitlements :- "$APP" || true
 
       - name: Package IPA
         run: |
